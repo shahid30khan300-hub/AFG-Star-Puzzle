@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#172554">
+<title>AFG Star Puzzle</title>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--gold:#fbbf24;--tile:#fff;--bg:#eff6ff}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:linear-gradient(160deg,#172554,#1d4ed8 55%,#60a5fa);min-height:100vh;color:#10204a;display:flex;justify-content:center;padding:14px}
+.app{width:min(100%,520px);align-self:flex-start;background:#f8fbff;border-radius:24px;padding:16px;box-shadow:0 18px 50px #06143d66}
+header{text-align:center;color:white;background:linear-gradient(135deg,#1e3a8a,#2563eb);margin:-16px -16px 14px;padding:18px 12px 16px;border-radius:24px 24px 18px 18px}
+h1{font-size:27px;margin:0;font-weight:900;letter-spacing:.3px}header p{margin:4px 0 0;font-size:13px;color:#dbeafe}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:#e8f0ff;border:1px solid #d5e3ff;border-radius:13px;padding:8px;text-align:center}
+.stat small{display:block;color:#52658e;font-size:11px}.stat b{font-size:18px;color:#173477}
+.controls{display:flex;gap:8px;margin-bottom:12px}.controls button,.mainbtn{border:0;border-radius:12px;padding:11px 12px;font-weight:800;font-size:14px;cursor:pointer}
+.controls button{background:#dbeafe;color:#1e40af;flex:1}.mainbtn{background:var(--gold);color:#392500;width:100%;margin-top:12px;box-shadow:0 3px 0 #d99a08}
+#board{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;position:relative;touch-action:manipulation}
+.tile{aspect-ratio:1;border:2px solid #dbeafe;border-radius:12px;background:white;box-shadow:0 3px 0 #c5d8f6;display:grid;place-items:center;font-size:clamp(22px,7vw,34px);cursor:pointer;user-select:none;transition:transform .12s,border .12s}
+.tile.selected{border:3px solid #f59e0b;background:#fef3c7;transform:scale(.96)}
+.tile.gone{visibility:hidden;pointer-events:none}
+#message{min-height:24px;text-align:center;color:#1e40af;font-weight:700;font-size:13px;margin-top:9px}
+.help{font-size:12px;color:#61708f;text-align:center;line-height:1.5;margin:10px 4px 0}
+.overlay{display:none;position:fixed;inset:0;background:#08163bd9;align-items:center;justify-content:center;padding:22px;z-index:5}
+.dialog{background:white;border-radius:20px;padding:24px;text-align:center;max-width:340px;width:100%}.dialog h2{margin:0 0 8px;color:#1e3a8a}.dialog p{color:#53627e}
+@media(min-width:480px){#board{gap:9px}.tile{border-radius:14px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><h1>⭐ AFG Star Puzzle</h1><p>Match the same fruits • Clear the board!</p></header>
+<section class="stats">
+ <div class="stat"><small>LEVEL</small><b id="level">1</b></div>
+ <div class="stat"><small>SCORE</small><b id="score">0</b></div>
+ <div class="stat"><small>TIME</small><b id="time">00:00</b></div>
+</section>
+<div class="controls">
+ <button id="restart">↻ Restart</button><button id="hint">💡 Hint</button><button id="shuffle">🔀 Shuffle</button>
+</div>
+<div id="board" aria-label="Puzzle board"></div>
+<div id="message">ایک جیسے دو پھل ملائیں۔</div>
+<button class="mainbtn" id="next" style="display:none">Next Level ➜</button>
+<p class="help">Tap two matching tiles to connect them. A path can turn no more than twice and cannot cross other tiles.</p>
+</main>
+<div class="overlay" id="overlay"><div class="dialog"><h2 id="dialogTitle">Level complete!</h2><p id="dialogText">Great work!</p><button class="mainbtn" id="dialogBtn">Continue</button></div></div>
+<script>
+const icons=['🍎','🍌','🍇','🍊','🍓','🍒','🍉','🍍','🥝','🥥','🍋','🫐','🥭','🍑','🍐','🥑','🌽','🥕'];
+const rows=6,cols=6;let board=[],selected=null,score=0,level=1,seconds=0,timer=null,locked=false;
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newLevel(){clearInterval(timer);seconds=0;selected=null;locked=false;$('next').style.display='none';$('message').textContent='ایک جیسے دو پھل ملائیں۔';
+ let pairs=18;let pool=shuffle([...icons]).slice(0,pairs);let arr=[];pool.forEach(x=>arr.push(x,x));board=shuffle(arr);render();updateStats();timer=setInterval(()=>{seconds++;updateStats()},1000)}
+function render(){let el=$('board');el.innerHTML='';board.forEach((v,i)=>{let b=document.createElement('button');b.className='tile'+(v===null?' gone':'');b.textContent=v||'';b.setAttribute('aria-label',v?'Tile '+v:'Empty');b.onclick=()=>tap(i);el.appendChild(b)})}
+function updateStats(){$('level').textContent=level;$('score').textContent=score;$('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}
+function coords(i){return [Math.floor(i/cols)+1,i%cols+1]}
+function clearPath(a,b){let [r1,c1]=coords(a),[r2,c2]=coords(b);let g=Array.from({length:rows+2},()=>Array(cols+2).fill(0));
+ for(let r=1;r<=rows;r++)for(let c=1;c<=cols;c++){let idx=(r-1)*cols+c-1;g[r][c]=board[idx]===null?0:1}
+ g[r1][c1]=0;g[r2][c2]=0;
+ let dirs=[[1,0],[-1,0],[0,1],[0,-1]],q=[[r1,c1,-1,0]],seen=new Map();
+ while(q.length){let [r,c,d,t]=q.shift();if(r===r2&&c===c2)return true;
+  for(let nd=0;nd<4;nd++){let nr=r+dirs[nd][0],nc=c+dirs[nd][1],nt=t+(d===-1||d===nd?0:1);if(nt>2||nr<0||nr>=rows+2||nc<0||nc>=cols+2||g[nr][nc])continue;
+   let key=nr+','+nc+','+nd;if(!seen.has(key)||seen.get(key)>nt){seen.set(key,nt);q.push([nr,nc,nd,nt])}}
+ }return false}
+function tap(i){if(locked||board[i]===null)return;let tiles=$('board').children;
+ if(selected===null){selected=i;tiles[i].classList.add('selected');$('message').textContent='اب اس جیسا دوسرا پھل منتخب کریں۔';return}
+ if(selected===i){tiles[i].classList.remove('selected');selected=null;return}
+ let first=selected;tiles[first].classList.remove('selected');selected=null;
+ if(board[first]===board[i]&&clearPath(first,i)){board[first]=null;board[i]=null;score+=10;render();updateStats();$('message').textContent='شاباش! جوڑی مل گئی۔';if(board.every(x=>x===null))win()}
+ else $('message').textContent=board[first]===board[i]?'راستہ بند ہے، دوسری جوڑی آزمائیں۔':'یہ دونوں ایک جیسے نہیں ہیں۔'}
+function win(){clearInterval(timer);$('next').style.display='block';$('message').textContent='🎉 بہت خوب! لیول مکمل ہوگیا۔';$('overlay').style.display='flex';$('dialogTitle').textContent='Level '+level+' Complete!';$('dialogText').textContent='Your score: '+score;$('dialogBtn').textContent='Next Level'}
+function hint(){let found=false;for(let i=0;i<board.length&&!found;i++)if(board[i]!==null)for(let j=i+1;j<board.length;j++)if(board[i]===board[j]&&clearPath(i,j)){ $('message').textContent='💡 Hint: '+board[i]+' کی دو ٹائلز ملائیں۔';found=true;break}if(!found)$('message').textContent='کوئی جوڑی نہیں ملی، Shuffle آزمائیں۔'}
+function reshuffle(){let vals=shuffle(board.filter(x=>x!==null));let k=0;board=board.map(x=>x===null?null:vals[k++]);render();$('message').textContent='ٹائلز دوبارہ ترتیب دی گئیں۔'}
+$('restart').onclick=()=>newLevel();$('hint').onclick=hint;$('shuffle').onclick=reshuffle;
+$('next').onclick=()=>{level++;newLevel()};$('dialogBtn').onclick=()=>{$('overlay').style.display='none';level++;newLevel()};
+newLevel();
+</script>
+</body></html>
